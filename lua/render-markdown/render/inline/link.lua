@@ -77,7 +77,7 @@ function Render:duplicate(icon)
         return false
     end
     local link = text:parent()
-    if not link or link:has_error() then
+    if not link or link:has_error() or link:range() ~= self.node.start_row then
         return false
     end
     local link_type = link:type()
