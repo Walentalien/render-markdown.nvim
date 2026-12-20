@@ -3,31 +3,71 @@
 local util = require('tests.util')
 
 describe('link', function()
-    it('linked image same custom icon', function()
+    it('deduplicates matching inline link icons', function()
         util.setup.text({
             '[![CI](https://github.com/org/repo/badge.svg)](https://github.com/org/repo/actions)',
             '[![](https://github.com/org/repo/badge.svg)](https://github.com/org/repo/actions)',
             '[ ![CI](https://github.com/org/repo/badge.svg) ](https://github.com/org/repo/actions)',
+            '![CI](https://github.com/org/repo/badge.svg)',
+            '[Actions](https://github.com/org/repo/actions)',
+            '[![CI](https://github.com/org/repo/badge.svg)](https://github.com/org/repo/actions) [![Docs](https://github.com/org/repo/docs.svg)](https://github.com/org/repo/wiki)',
         })
         local marks = util.marks()
         marks:add(0, 0, util.link('git'))
         marks:add(1, 0, util.link('git'))
         marks:add(2, 0, util.link('git'))
+        marks:add(3, 0, util.link('git'))
+        marks:add(4, 0, util.link('git'))
+        marks:add(5, 0, util.link('git'))
+        marks:add(5, 84, util.link('git'))
         util.assert_view(marks, {
             '󰊤 CI',
             '󰊤',
             '󰊤  CI',
+            '󰊤 CI',
+            '󰊤 Actions',
+            '󰊤 CI 󰊤 Docs',
         })
     end)
 
-    it('linked image different custom icons', function()
+    it('preserves distinct and non-adjacent image icons', function()
         util.setup.text({
             '[![CI](https://www.youtube.com/badge.svg)](https://github.com/org/repo/actions)',
+            '[Status ![CI](https://github.com/org/repo/badge.svg)](https://github.com/org/repo/actions)',
+            '[![CI](https://github.com/org/repo/badge.svg) Status](https://github.com/org/repo/actions)',
+            '[![A](https://github.com/org/repo/a.svg) ![B](https://github.com/org/repo/b.svg)](https://github.com/org/repo/actions)',
+            '',
+            '[',
+            '![CI](https://github.com/org/repo/badge.svg)](https://github.com/org/repo/actions)',
+            '',
+            '[![CI](https://github.com/org/repo/badge.svg)',
+            '](https://github.com/org/repo/actions)',
         })
         local marks = util.marks()
         marks:add(0, 0, util.link('git'))
         marks:add(0, 1, util.link('youtube'))
-        util.assert_view(marks, { '󰊤 󰗃 CI' })
+        marks:add(1, 0, util.link('git'))
+        marks:add(1, 8, util.link('git'))
+        marks:add(2, 0, util.link('git'))
+        marks:add(2, 1, util.link('git'))
+        marks:add(3, 0, util.link('git'))
+        marks:add(3, 1, util.link('git'))
+        marks:add(3, 41, util.link('git'))
+        marks:add(5, 0, util.link('git'))
+        marks:add(6, 0, util.link('git'))
+        marks:add(8, 0, util.link('git'))
+        util.assert_view(marks, {
+            '󰊤 󰗃 CI',
+            '󰊤 Status 󰊤 CI',
+            '󰊤 󰊤 CI Status',
+            '󰊤 󰊤 A 󰊤 B',
+            '',
+            '󰊤',
+            '󰊤 CI',
+            '',
+            '󰊤 CI',
+            '',
+        })
     end)
 
     it('linked image with image_custom disabled', function()
@@ -38,33 +78,6 @@ describe('link', function()
         marks:add(0, 0, util.link('git'))
         marks:add(0, 1, util.link('image'))
         util.assert_view(marks, { '󰊤 󰥶 CI' })
-    end)
-
-    it('linked image with text', function()
-        util.setup.text({
-            '[Status ![CI](https://github.com/org/repo/badge.svg)](https://github.com/org/repo/actions)',
-            '[![CI](https://github.com/org/repo/badge.svg) Status](https://github.com/org/repo/actions)',
-        })
-        local marks = util.marks()
-        marks:add(0, 0, util.link('git'))
-        marks:add(0, 8, util.link('git'))
-        marks:add(1, 0, util.link('git'))
-        marks:add(1, 1, util.link('git'))
-        util.assert_view(marks, {
-            '󰊤 Status 󰊤 CI',
-            '󰊤 󰊤 CI Status',
-        })
-    end)
-
-    it('linked image multiple images', function()
-        util.setup.text({
-            '[![A](https://github.com/org/repo/a.svg) ![B](https://github.com/org/repo/b.svg)](https://github.com/org/repo/actions)',
-        })
-        local marks = util.marks()
-        marks:add(0, 0, util.link('git'))
-        marks:add(0, 1, util.link('git'))
-        marks:add(0, 41, util.link('git'))
-        util.assert_view(marks, { '󰊤 󰊤 A 󰊤 B' })
     end)
 
     it('linked image reference style', function()
@@ -137,23 +150,5 @@ describe('link', function()
         marks:add({ 0, 0 }, { 45, 52 }, util.highlight('title'))
         marks:add({ 0, 0 }, { 91, 100 }, util.highlight('title'))
         util.assert_view(marks, { '󰊤 CI "Badge" "Actions"' })
-    end)
-
-    it('standalone and adjacent', function()
-        util.setup.text({
-            '![CI](https://github.com/org/repo/badge.svg)',
-            '[Actions](https://github.com/org/repo/actions)',
-            '[![CI](https://github.com/org/repo/badge.svg)](https://github.com/org/repo/actions) [![Docs](https://github.com/org/repo/docs.svg)](https://github.com/org/repo/wiki)',
-        })
-        local marks = util.marks()
-        marks:add(0, 0, util.link('git'))
-        marks:add(1, 0, util.link('git'))
-        marks:add(2, 0, util.link('git'))
-        marks:add(2, 84, util.link('git'))
-        util.assert_view(marks, {
-            '󰊤 CI',
-            '󰊤 Actions',
-            '󰊤 CI 󰊤 Docs',
-        })
     end)
 end)
